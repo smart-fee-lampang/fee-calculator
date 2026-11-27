@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>ระบบคำนวณค่าส่งคำคู่ความอัตโนมัติ - ศาลจังหวัดลำปาง</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Sarabun', 'Segoe UI', Tahoma, sans-serif; }
+    body { background-color: #f1f5f9; margin: 0; padding: 14px; color: #1e293b; }
+    .container { max-width: 850px; margin: 0 auto; background: #ffffff; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); overflow: visible; border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #1e3a8a, #0f172a); color: #ffffff; padding: 20px 24px; text-align: center; border-radius: 12px 12px 0 0; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: 0.5px; }
+    .header p { margin: 6px 0 0 0; font-size: 13px; color: #94a3b8; }
+    .content { padding: 20px; }
+    .card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; margin-bottom: 14px; position: relative; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-weight: bold; color: #1e3a8a; font-size: 16px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 650px) { .grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #475569; }
+    select, input { width: 100%; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 6px; font-size: 16px; background-color: #ffffff; color: #0f172a; outline: none; }
+    select:focus, input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
+    
+    /* ระบบกล่องค้นหาแบบแนวตั้งสำหรับมือถือและคอมพิวเตอร์ */
+    .autocomplete-wrapper { position: relative; width: 100%; }
+    .location-input { padding-right: 36px; }
+    .btn-clear { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: #cbd5e1; color: #334155; border: none; border-radius: 50%; width: 22px; height: 22px; font-size: 14px; line-height: 1; cursor: pointer; display: none; align-items: center; justify-content: center; padding: 0; }
+    .btn-clear:hover { background: #94a3b8; color: #ffffff; }
+    .autocomplete-list { position: absolute; top: 100%; left: 0; right: 0; z-index: 9999; background: #ffffff; border: 2px solid #2563eb; border-top: none; border-radius: 0 0 8px 8px; max-height: 250px; overflow-y: auto; box-shadow: 0 10px 25px rgba(0,0,0,0.18); display: none; -webkit-overflow-scrolling: touch; }
+    .autocomplete-item { padding: 12px 14px; border-bottom: 1px solid #e2e8f0; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .autocomplete-item:last-child { border-bottom: none; }
+    .autocomplete-item:hover, .autocomplete-item:active { background-color: #eff6ff; }
+    .item-name { font-size: 15px; color: #0f172a; line-height: 1.4; word-break: break-word; }
+    .item-price { font-size: 14px; font-weight: 700; color: #1d4ed8; background: #dbeafe; padding: 3px 8px; border-radius: 4px; white-space: nowrap; }
+    .no-result { padding: 12px 14px; font-size: 14px; color: #64748b; text-align: center; }
+
+    .btn-add { background-color: #0284c7; color: white; border: none; padding: 11px 20px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; margin-bottom: 20px; }
+    .btn-add:hover { background-color: #0369a1; }
+    .btn-delete { background-color: #ef4444; color: white; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+    .btn-delete:hover { background-color: #dc2626; }
+    .summary-card { background: linear-gradient(135deg, #eff6ff, #dbeafe); border: 2px solid #3b82f6; border-radius: 10px; padding: 18px; text-align: center; margin-top: 10px; }
+    .summary-title { font-size: 15px; font-weight: 600; color: #1e40af; margin-bottom: 6px; }
+    .total-price { font-size: 34px; font-weight: 800; color: #1e3a8a; }
+    .footer-note { font-size: 13px; color: #64748b; margin-top: 18px; line-height: 1.6; background: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>Smart Fee Calculator</h1>
+    <p>ระบบคำนวณค่าส่งคำคู่ความอัตโนมัติ • ศาลจังหวัดลำปาง</p>
+  </div>
+
+  <div class="content">
+    <div id="defendants-container"></div>
+
+    <button class="btn-add" onclick="addDefendant()">+ เพิ่มจำเลย</button>
+
+    <div class="summary-card">
+      <div class="summary-title">ยอดรวมค่าส่งคำคู่ความเบ็ดเสร็จ</div>
+      <div class="total-price"><span id="total-amount">0</span> บาท</div>
+    </div>
+
+    <div class="footer-note">
+      <strong>📌 หมายเหตุการคำนวณ:</strong><br>
+      1. บ้านหลังเดียวกัน: ไม่เรียกเก็บเพิ่ม (0 บาท)<br>
+      2. อยู่คนละบ้าน หมู่เดียวกัน / เขตเทศบาลคนละถนน: เพิ่มรายละ 100 บาท<br>
+      3. อยู่คนละหมู่บ้าน ตำบลเดียวกัน: เพิ่มรายละ 150 บาท<br>
+      4. อยู่คนละตำบลหรือคนละอำเภอ: คิดอัตราเต็มรายบุคคล
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================= -->
+<!-- วางข้อมูลก๊อปปี้จาก GOOGLE SHEETS / EXCEL ตรงพื้นที่ด้านล่างนี้ -->
+<!-- ================================================================= -->
+<script id="raw-database" type="text/plain">
+เมืองลำปาง-กล้วยแพะ	370
+เมืองลำปาง-ชมพู	410
+เมืองลำปาง-บ้านค่า	560
+เมืองลำปาง-บ้านเป้า	410
+เมืองลำปาง-บ้านแลง (ราคาปกติ)	560
+เมืองลำปาง-บ้านแลง (หมู่ 5) (ราคาพิเศษ)	730
+เมืองลำปาง-บ้านแลง (หมู่ 6) (ราคาพิเศษ)	730
+เมืองลำปาง-บ้านแลง (หมู่ 7) (ราคาพิเศษ)	730
+เมืองลำปาง-บ้านแลง (หมู่ 10) (ราคาพิเศษ)	730
+เมืองลำปาง-บ่อแฮ้ว	370
+เมืองลำปาง-ปงแสนทอง	370
+เมืองลำปาง-บ้านเอื้อม	560
+เมืองลำปาง-ทุ่งฝาย	440
+เมืองลำปาง-ต้นธงชัย (ราคาปกติ)	440
+เมืองลำปาง-ต้นธงชัย (หมู่ 9) (ราคาพิเศษ)	470
+เมืองลำปาง-ต้นธงชัย (หมู่ 10) (ราคาพิเศษ)	470
+เมืองลำปาง-นิคมพัฒนา	620
+เมืองลำปาง-พิชัย (ราคาปกติ)	370
+เมืองลำปาง-พิชัย (หมู่ 6 ) (ราคาพิเศษ)	410
+เมืองลำปาง-พิชัย (หมู่ 16 ) (ราคาพิเศษ)	410
+เมืองลำปาง-พิชัย (หมู่ 17 ) (ราคาพิเศษ)	410
+เมืองลำปาง-พระบาท (ราคาปกติ)	340
+เมืองลำปาง-พระบาท (หมู่ 4) (ราคาพิเศษ)	550
+เมืองลำปาง-เวียงเหนือ	320
+เมืองลำปาง-สวนดอก	320
+เมืองลำปาง-สบตุ๋ย	320
+เมืองลำปาง-หัวเวียง	320
+เมืองลำปาง-เสด็จ (ราคาปกติ)	410
+เมืองลำปาง-เสด็จ (หมู่ 2) (ราคาพิเศษ)	590
+เมืองลำปาง-เสด็จ (หมู่ 12) (ราคาพิเศษ)	590
+เมืองลำปาง-เสด็จ (หมู่ 15) (ราคาพิเศษ)	590
+เมืองลำปาง-บุญนาคพัฒนา	620	
+เกาะคา-เกาะคา (ราคาปกติ)	440
+เกาะคา-เกาะคา (หมู่7) (ราคาพิเศษ)	470
+เกาะคา-ท่าผ่า	440
+เกาะคา-นาแก้ว (ราคาปกติ)	500
+เกาะคา-นาแก้ว (หมู่ 6) (ราคาพิเศษ)	540
+เกาะคา-นาแส่ง (ราคาปกติ)	560
+เกาะคา-นาแส่ง (หมู่ 1) (ราคาพิเศษ)	610
+เกาะคา-ลำปางหลวง (ราคาปกติ)	440
+เกาะคา-ลำปางหลวง (หมู่ 3) (ราคาพิเศษ)	470
+เกาะคา-วังพร้าว	440
+เกาะคา-ศาลา	440
+เกาะคา-ใหม่พัฒนา (ราคาปกติ)	560
+เกาะคา-ใหม่พัฒนา (หมู่ 6) (ราคาพิเศษ)	610
+เกาะคา-ใหม่พัฒนา (หมู่ 7) (ราคาพิเศษ)	610
+เกาะคา-ใหม่พัฒนา (หมู่ 9) (ราคาพิเศษ)	610
+เกาะคา-ไหล่หิน	500
+งาว-นาแก (ราคาปกติ)	890
+งาว-นาแก (หมู่ 4) (ราคาพิเศษ)	1,320
+งาว-นาแก (หมู่ 5) (ราคาพิเศษ)	1,320
+งาว-นาแก (หมู่ 6) (ราคา 1,320)	78
+งาว-บ้านโป่ง (ราคาปกติ)	890
+งาว-บ้านโป่ง (หมู่7) (ราคาพิเศษ)	980
+งาว-บ้านหวด	890
+งาว-หลวงใต้	890
+งาว-หลวงเหนือ	890
+งาว-บ้านร้อง (ราคาปกติ)	970
+งาว-บ้านร้อง (หมู่ 5 - 6) (ราคาพิเศษ)	1,580
+งาว-บ้านร้อง (หมู่ 8 - 10) (ราคาพิเศษ)	1,580
+งาว-บ้านร้อง (หมู่ 12) (ราคาพิเศษ)	1,580
+งาว-บ้านร้อง (หมู่ 7) (ราคาพิเศษ)	1,980
+งาว-บ้านร้อง (หมู่ 11, 13) (ราคาพิเศษ 1,980)	78
+งาว-บ้านแหง	890
+งาว-บ้านอ้อน (ราคาปกติ)	1,010
+งาว-บ้านอ้อน (5,8) (ราคาพิเศษ 1,320)	78
+งาว-ปงเตา (ราคาปกติ)	1,010
+งาว-ปงเตา (หมู่ 4) (ราคาพิเศษ)	1,320
+งาว-ปงเตา (หมู่ 5) (ราคาพิเศษ)	1,320
+งาว-ปงเตา (หมู่ 7) (ราคาพิเศษ)	1,320
+งาว-ปงเตา (หมู่ 8) (ราคาพิเศษ)	1,320
+งาว-ปงเตา (หมู่ 9) (ราคาพิเศษ)	1,320
+งาว-ปงเตา (หมู่ 12) (ราคาพิเศษ)	1,320
+งาว-ปงเตา (หมู่ 13) (ราคาพิเศษ)	1,320
+งาว-ปงเตา (หมู่ 6) (ราคาพิเศษ 1,320)	78
+งาว-ปงเตา (หมู่ 10) (ราคาพิเศษ 1,320)	78
+งาว-ปงเตา (หมู่ 11) (ราคาพิเศษ 1,320)	78
+งาว-แม่ตีบ (ราคาปกติ)	1,080
+งาว-แม่ตีบ (หมู่ 4) (ราคาพิเศษ)	1,330
+งาว-แม่ตีบ (หมู่ 5) (ราคาพิเศษ)	1,330	
+แจ้ห่ม-วิเชตนคร	720
+แจ้ห่ม-แจ้ห่ม	720
+แจ้ห่ม-ทุ่งผึ้ง (ราคาปกติ)	950
+แจ้ห่ม-ทุ่งผึ้ง (หมู่ 1) (ราคาพิเศษ 1,320)	78
+แจ้ห่ม-ทุ่งผึ้ง (หมู่ 5) (ราคาพิเศษ 1,320)	78
+แจ้ห่ม-ทุ่งผึ้ง (หมู่ 8) (ราคาพิเศษ 1,320)	78
+แจ้ห่ม-บ้านสา	660
+แจ้ห่ม-ปงดอน (ราคาปกติ)	720
+แจ้ห่ม-ปงดอน (หมู่ 4) (ราคาพิเศษ 780)	78
+แจ้ห่ม-ปงดอน (หมู่ 5) (ราคาพิเศษ 780)	78
+แจ้ห่ม-ปงดอน (หมู่ 8) (ราคาพิเศษ 780)	78
+แจ้ห่ม-เมืองมาย (ราคาปกติ)	1,000
+แจ้ห่ม-เมืองมาย (หมู่ 1) (ราคาพิเศษ)	1,100
+แจ้ห่ม-เมืองมาย (หมู่ 2) (ราคาพิเศษ)	1,100
+แจ้ห่ม-เมืองมาย (หมู่ 3) (ราคาพิเศษ)	1,100
+แจ้ห่ม-แม่สุก	770
+เถิน-เถินบุรี	1,000
+เถิน-นาโป่ง	1,060
+เถิน-แม่ถอด	960
+เถิน-แม่ปะ	1,060
+เถิน-แม่มอก	1,180
+เถิน-ล้อมแรด	960
+เถิน-เวียงมอก	1,450
+เถิน-แม่วะ	1,180
+แม่ทะ-ดอนไฟ	620
+แม่ทะ-นาครัว	500
+แม่ทะ-น้ำโจ้	500
+แม่ทะ-บ้านกิ่ว	560
+แม่ทะ-บ้านบอม	620
+แม่ทะ-ป่าตัน	500
+แม่ทะ-แม่ทะ	500
+แม่ทะ-วังเงิน (ราคาปกติ)	620
+แม่ทะ-วังเงิน (หมู่ 8) (ราคาพิเศษ)	730
+แม่ทะ-สันดอนแก้ว	680
+แม่ทะ-หัวเสือ	620
+แม่พริก-ผาปัง	1,290
+แม่พริก-แม่พริก (ราคาปกติ)	1,080
+แม่พริก-แม่พริก (หมู่ 3) (ราคาพิเศษ)	1,210
+แม่พริก-แม่พริก (หมู่ 7) (ราคาพิเศษ)	2,380
+แม่พริก-แม่พริก (หมู่ 8) (ราคาพิเศษ)	2,380
+แม่พริก-แม่พริก (หมู่ 11) (ราคาพิเศษ)	2,380
+แม่พริก-แม่ปุ	1,080
+แม่พริก-พระบาทวังตวง (ราคาปกติ)	1,080
+แม่พริก-พระบาทวังตวง (หมู่ 4) (ราคาพิเศษ)	1,210
+แม่พริก-พระบาทวังตวง (หมู่ 8) (ราคาพิเศษ)	1,210
+เมืองปาน-แจ้ซ้อน (ราคาปกติ)	960
+เมืองปาน-แจ้ซ้อน (หมู่ 1) (ราคพิเศษ)	1,590
+เมืองปาน-แจ้ซ้อน (หมู่ 7) (ราคพิเศษ)	1,590
+เมืองปาน-แจ้ซ้อน (หมู่ 10) (ราคพิเศษ 1,650)	78
+เมืองปาน-แจ้ซ้อน (หมู่ 13) (ราคพิเศษ 1,650)	78
+เมืองปาน-ทุ่งกว๋าว	840
+เมืองปาน-หัวเมือง (ราคาปกติ)	1,180
+เมืองปาน-หัวเมือง (หมู่ 6) (ราคาพิเศษ)	1,280
+เมืองปาน-หัวเมือง (หมู่ 8) (ราคาพิเศษ)	1,280
+เมืองปาน-บ้านขอ	890
+เมืองปาน-เมืองปาน (ราคาปกติ)	960
+เมืองปาน-เมืองปาน (หมู่ 6) (ราคาพิเศษ)	1,050	
+แม่เมาะ-จางเหนือ (ราคาปกติ)	860
+แม่เมาะ-จางเหนือ (หมู่ 2) (ราคาพิเศษ)	1,250
+แม่เมาะ-จางเหนือ (หมู่ 4) (ราคาพิเศษ)	1,250
+แม่เมาะ-จางเหนือ (หมู่ 5) (ราคาพิเศษ)	1,250
+แม่เมาะ-บ้านดง (ราคาปกติ)	720
+แม่เมาะ-บ้านดง (หมู่ 5) (ราคาพิเศษ 780)	78
+แม่เมาะ-บ้านดง (หมู่ 6) (ราคาพิเศษ 780)	78
+แม่เมาะ-นาสัก (ราคาปกติ)	800
+แม่เมาะ-นาสัก (หมู่ 2-7) (ราคาพิเศษ)	870
+แม่เมาะ-นาสัก (หมู่ 9) (ราคาพิเศษ)	870
+แม่เมาะ-สบป้าด	680
+แม่เมาะ-แม่เมาะ	560
+วังเหนือ-วังใต้	1,080
+วังเหนือ-วังแก้ว	1,350
+วังเหนือ-วังซ้าย	1,080
+วังเหนือ-วังทรายคำ	1,080
+วังเหนือ-วังทอง (ราคาปกติ)	1,130
+วังเหนือ-วังทอง (หมู่ 1) (ราคาพิเศษ)	1,350
+วังเหนือ-วังทอง (หมู่ 2) (ราคาพิเศษ)	1,350
+วังเหนือ-วังทอง (หมู่ 7) (ราคาพิเศษ)	1,350
+วังเหนือ-ทุ่งฮั้ว (ราคาปกติ)	1,080
+วังเหนือ-ทุ่งฮั้ว (หมู่ 3) (ราคาพิเศษ)	1,180
+วังเหนือ-ทุ่งฮั้ว (หมู่ 6) (ราคาพิเศษ)	1,180
+วังเหนือ-ร่องเคาะ	960
+วังเหนือ-วังเหนือ	1,010	
+สบปราบ-แม่กัวะ	590
+สบปราบ-นายาง	700
+สบปราบ-สบปราบ	590
+สบปราบ-สมัย	720	
+เสริมงาม-ทุ่งงาม	590
+เสริมงาม-เสริมกลาง	650
+เสริมงาม-เสริมขวา	650
+เสริมงาม-เสริมซ้าย	720
+ห้างฉัตร-ปงยางคก	470
+ห้างฉัตร-เมืองยาว (ราคาปกติ)	720
+ห้างฉัตร-เมืองยาว (หมู่ 5) (ราคาพิเศษ)	780
+ห้างฉัตร-เมืองยาว (หมู่ 9) (ราคาพิเศษ)	780
+ห้างฉัตร-แม่สัน	720
+ห้างฉัตร-วอแก้ว (ราคาปกติ)	660
+ห้างฉัตร-วอแก้ว (หมู่ 5) (ราครพิเศษ)	720
+ห้างฉัตร-วอแก้ว (หมู่ 6) (ราครพิเศษ)	720
+ห้างฉัตร-วอแก้ว (หมู่ 7) (ราครพิเศษ)	720
+ห้างฉัตร-เวียงตาล (ราคาปกติ)	660
+ห้างฉัตร-เวียงตาล (หมู่ 6) (ราคาพิเศษ)	720
+ห้างฉัตร-เวียงตาล (หมู่ 7) (ราคาพิเศษ)	730
+ห้างฉัตร-เวียงตาล (หมู่ 8) (ราคาพิเศษ)	790
+ห้างฉัตร-เวียงตาล (หมู่ 9) (ราคาพิเศษ)	790
+ห้างฉัตร-ห้างฉัตร (ราคาปกติ)	470
+ห้างฉัตร-ห้างฉัตร (หมู่ 9) (ราคาพิเศษ)	520
+ห้างฉัตร-หนองหล่ม	470
+</script>
+
+<script>
+  var feeDatabase = [];
+  var defendantCount = 0;
+
+  function initDatabase() {
+    feeDatabase = [];
+    var rawText = document.getElementById('raw-database').textContent || '';
+    var lines = rawText.split('\n');
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+
+      var parts = line.split('\t');
+      if (parts.length < 2) {
+        parts = line.split(',');
+      }
+
+      if (parts.length >= 2) {
+        var loc = parts[0].replace(/"/g, '').trim();
+        var priceVal = parseFloat(parts[1].replace(/[",]/g, '').trim()) || 0;
+        if (loc) {
+          feeDatabase.push({ location: loc, price: priceVal });
+        }
+      }
+    }
+  }
+
+  function addDefendant() {
+    defendantCount++;
+    var container = document.getElementById('defendants-container');
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'def-' + defendantCount;
+
+    var isFirst = (container.children.length === 0);
+    var currentNum = container.children.length + 1;
+
+    var deleteBtn = !isFirst ? '<button class="btn-delete" onclick="removeDefendant(\'def-' + defendantCount + '\')">ลบ</button>' : '';
+    
+    var conditionHTML = '';
+    if (isFirst) {
+      conditionHTML = '<input type="text" value="จำเลยหลัก (คิดราคาเต็ม)" disabled style="background:#e2e8f0;">';
+    } else {
+      conditionHTML = '<select class="condition-select" onchange="calculateTotal()">' +
+        '<option value="full">คนละตำบล/อำเภอ (ราคาเต็ม)</option>' +
+        '<option value="same_house">บ้านหลังเดียวกัน (0 บาท)</option>' +
+        '<option value="same_village">คนละบ้าน หมู่เดียวกัน (+100 บาท)</option>' +
+        '<option value="municipal_road">เขตเทศบาล คนละถนน (+100 บาท)</option>' +
+        '<option value="same_subdistrict">คนละหมู่บ้าน ตำบลเดียวกัน (+150 บาท)</option>' +
+        '</select>';
+    }
+
+    card.innerHTML = 
+      '<div class="card-header">' +
+        '<span>จำเลยที่ ' + currentNum + '</span>' +
+        deleteBtn +
+      '</div>' +
+      '<div class="grid">' +
+        '<div>' +
+          '<label>พื้นที่ (พิมพ์เพื่อค้นหา หรือแตะเพื่อเลือก)</label>' +
+          '<div class="autocomplete-wrapper">' +
+            '<input type="text" class="location-input" data-price="0" placeholder="🔍 พิมพ์ค้นหา เช่น พระบาท..." onfocus="showDropdown(this)" oninput="onAreaInput(this)" autocomplete="off">' +
+            '<button type="button" class="btn-clear" onclick="clearAreaInput(this)" title="ล้างข้อความ">×</button>' +
+            '<div class="autocomplete-list"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div>' +
+          '<label>เงื่อนไข (ตามหมายเหตุ)</label>' +
+          conditionHTML +
+        '</div>' +
+      '</div>';
+
+    container.appendChild(card);
+    calculateTotal();
+  }
+
+  function showDropdown(inputEl) {
+    closeAllDropdowns();
+    var wrapper = inputEl.parentNode;
+    var dropdown = wrapper.querySelector('.autocomplete-list');
+    var clearBtn = wrapper.querySelector('.btn-clear');
+    var keyword = inputEl.value.trim().toLowerCase();
+
+    if (clearBtn) {
+      clearBtn.style.display = inputEl.value.length > 0 ? 'flex' : 'none';
+    }
+
+    var html = '';
+    var matchCount = 0;
+
+    for (var i = 0; i < feeDatabase.length; i++) {
+      var locText = feeDatabase[i].location;
+      if (!keyword || locText.toLowerCase().indexOf(keyword) !== -1) {
+        html += '<div class="autocomplete-item" data-idx="' + i + '" onclick="selectArea(this)">' +
+                  '<div class="item-name">' + locText + '</div>' +
+                  '<div class="item-price">' + feeDatabase[i].price.toLocaleString() + ' บาท</div>' +
+                '</div>';
+        matchCount++;
+      }
+    }
+
+    if (matchCount === 0) {
+      html = '<div class="no-result">ไม่พบพื้นที่ที่ค้นหา</div>';
+    }
+
+    dropdown.innerHTML = html;
+    dropdown.style.display = 'block';
+  }
+
+  function onAreaInput(inputEl) {
+    inputEl.setAttribute('data-price', '0');
+    var val = inputEl.value.trim();
+
+    for (var i = 0; i < feeDatabase.length; i++) {
+      var f1 = feeDatabase[i].location + ' (' + feeDatabase[i].price.toLocaleString() + ' บาท)';
+      var f2 = feeDatabase[i].location + ' (' + feeDatabase[i].price + ' บาท)';
+      if (val === f1 || val === f2 || val === feeDatabase[i].location) {
+        inputEl.setAttribute('data-price', feeDatabase[i].price);
+        break;
+      }
+    }
+
+    showDropdown(inputEl);
+    calculateTotal();
+  }
+
+  function selectArea(itemEl) {
+    var idx = parseInt(itemEl.getAttribute('data-idx'), 10);
+    var entry = feeDatabase[idx];
+    var wrapper = itemEl.parentNode.parentNode;
+    var input = wrapper.querySelector('.location-input');
+    var clearBtn = wrapper.querySelector('.btn-clear');
+    var dropdown = wrapper.querySelector('.autocomplete-list');
+
+    if (entry && input) {
+      input.value = entry.location + ' (' + entry.price.toLocaleString() + ' บาท)';
+      input.setAttribute('data-price', entry.price);
+    }
+    if (clearBtn) {
+      clearBtn.style.display = 'flex';
+    }
+    if (dropdown) {
+      dropdown.style.display = 'none';
+    }
+    calculateTotal();
+  }
+
+  function clearAreaInput(btnEl) {
+    var wrapper = btnEl.parentNode;
+    var input = wrapper.querySelector('.location-input');
+    if (input) {
+      input.value = '';
+      input.setAttribute('data-price', '0');
+      input.focus();
+      showDropdown(input);
+    }
+    btnEl.style.display = 'none';
+    calculateTotal();
+  }
+
+  function closeAllDropdowns() {
+    var lists = document.querySelectorAll('.autocomplete-list');
+    for (var i = 0; i < lists.length; i++) {
+      lists[i].style.display = 'none';
+    }
+  }
+
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest || !e.target.closest('.autocomplete-wrapper')) {
+      closeAllDropdowns();
+    }
+  });
+
+  function removeDefendant(elementId) {
+    var card = document.getElementById(elementId);
+    if (card) {
+      card.parentNode.removeChild(card);
+      renumberDefendants();
+      calculateTotal();
+    }
+  }
+
+  function renumberDefendants() {
+    var cards = document.querySelectorAll('.card');
+    for (var i = 0; i < cards.length; i++) {
+      var headerSpan = cards[i].querySelector('.card-header span');
+      if (headerSpan) {
+        headerSpan.innerText = 'จำเลยที่ ' + (i + 1);
+      }
+    }
+  }
+
+  function calculateTotal() {
+    var total = 0;
+    var cards = document.querySelectorAll('.card');
+
+    for (var i = 0; i < cards.length; i++) {
+      var locationInput = cards[i].querySelector('.location-input');
+      var basePrice = locationInput ? parseFloat(locationInput.getAttribute('data-price')) || 0 : 0;
+
+      if (i === 0) {
+        total += basePrice;
+      } else {
+        var conditionSelect = cards[i].querySelector('.condition-select');
+        var condition = conditionSelect ? conditionSelect.value : 'full';
+
+        if (condition === 'same_house') {
+          total += 0;
+        } else if (condition === 'same_village' || condition === 'municipal_road') {
+          total += 100;
+        } else if (condition === 'same_subdistrict') {
+          total += 150;
+        } else if (condition === 'full') {
+          total += basePrice;
+        }
+      }
+    }
+
+    document.getElementById('total-amount').innerText = total.toLocaleString();
+  }
+
+  function startApp() {
+    initDatabase();
+    addDefendant();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startApp);
+  } else {
+    startApp();
+  }
+</script>
+
+</body>
+</html>
